@@ -216,7 +216,7 @@ main{max-width:760px;margin:0 auto;padding:4px 12px calc(110px + var(--safe-b))}
 
 <script>
 /* ===== Доступ: ключ після #, на сервер GitHub не потрапляє ===== */
-const KEY=(()=>{let k='';const m=location.hash.match(/k=([0-9a-f]{16,64})/i);
+const KEY=(()=>{let k='';const m=(location.hash+' '+location.search).match(/k=([0-9a-f]{16,64})/i);
   if(m){k=m[1];try{localStorage.setItem('ayrisKey',k)}catch(e){}}else{try{k=localStorage.getItem('ayrisKey')||''}catch(e){}}return k})();
 const API='https://script.google.com/macros/s/AKfycbwOYTxZ17zHgvrduPh_n033ONataZhiC14B8XpzAW1HtptLHHhnVXj43ZdLHL2BVMAM/exec';
 function call(fn,...args){
@@ -563,7 +563,12 @@ $('refresh').onclick=()=>load();
 $('fab').onclick=()=>{if(D)newTask()};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&D&&!BUSY&&!$('sh').classList.contains('on'))load(true)});
 
-if(!KEY){document.body.innerHTML='<div class="empty" style="padding-top:120px"><b>Немає доступу</b>Попросіть особисте посилання у Павла</div>'}
+function noKey(msg){
+  document.body.innerHTML='<div class="empty" style="padding-top:90px;max-width:420px;margin:0 auto"><b>Вхід</b>'+(msg||'Вставте своє особисте посилання (або ключ) — один раз, телефон його запам\u2019ятає')+'<textarea id="kIn" style="width:100%;margin-top:16px;border:1px solid #E8EBF0;border-radius:12px;padding:12px;font-size:16px;min-height:90px" placeholder="https://ayris-ua.github.io/#k=…"></textarea><button class="btn pri full" id="kOk" style="margin-top:10px">Увійти</button></div>';
+  document.getElementById('kOk').onclick=()=>{const m=document.getElementById('kIn').value.match(/([0-9a-f]{32})/i);
+    if(!m){alert('Не бачу ключа в посиланні');return} try{localStorage.setItem('ayrisKey',m[1])}catch(e){} location.replace(location.pathname+'#k='+m[1]); location.reload();};
+}
+if(!KEY){noKey()}
 else load();
 </script>
 </body>
