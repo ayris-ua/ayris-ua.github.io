@@ -274,6 +274,8 @@ const isDoer=t=>t.to===D.me;
 const isOwner=t=>t.from?t.from===D.me:isDoer(t);
 const canEdit=t=>OPENST.includes(t.status)&&(D.boss||isOwner(t));
 const canTalk=t=>isDoer(t)||isOwner(t)||D.boss;
+const canDel=t=>D.boss||isOwner(t);
+function delTask(t){if(!confirm('Видалити задачу «'+t.task+'»? Вона зникне зі списків і переїде в архів таблиці.'))return;if(BUSY)return;BUSY=true;busy(t.id,true);call('archiveTask',KEY,t.id).then(()=>{BUSY=false;closeSheet();toast('Задачу видалено');return load(true)}).catch(e=>{BUSY=false;busy(t.id,false);toast(e.message)})}
 function statusActions(t){
   const a=[], s=t.status, doer=isDoer(t), own=isOwner(t)||D.boss;
   if(doer&&['Нова','Пауза'].includes(s)) a.push(['start','В роботі','Беру в роботу']);
@@ -419,8 +421,10 @@ function saveEdit(t,f,ok){
 
 function quickStatus(t){
   const a=statusActions(t);
-  if(!a.length){toast(t.status==='На перевірці'?'Чекає перевірки: '+(t.from||''):'Немає доступних дій');return}
-  menu('Статус: '+t.status,a.map(x=>({label:x[2],act:x,html:`<span class="dot" style="width:10px;height:10px;border-radius:50%;background:${(ST[x[1]]||{}).c};display:inline-block"></span>${esc(x[2])}`})),it=>runStatus(t,it.act));
+  const items=a.map(x=>({label:x[2],act:x,html:`<span class="dot" style="width:10px;height:10px;border-radius:50%;background:${(ST[x[1]]||{}).c};display:inline-block"></span>${esc(x[2])}`}));
+  if(canDel(t)) items.push({label:'Видалити задачу',red:true,del:true});
+  if(!items.length){toast(t.status==='На перевірці'?'Чекає перевірки: '+(t.from||''):'Немає доступних дій');return}
+  menu('Статус: '+t.status,items,it=>it.del?delTask(t):runStatus(t,it.act));
 }
 function quickDate(t){
   if(canEdit(t)){
@@ -479,7 +483,7 @@ function openTask(id,keep){
   const head=`<div class="grab"></div><div class="shh">
       <button class="stbtn" id="stBtn" style="--c:${s.c};--b:${s.b}"><span class="dot"></span>${esc(t.status)}${sa.length?' ▾':''}</button>
       <span class="sp"></span>
-      ${ed&&(isOwner(t)||D.boss)?`<button class="x" id="moreBtn" aria-label="Ще">${ic('more')}</button>`:''}
+      ${canDel(t)?`<button class="x" id="moreBtn" aria-label="Ще">${ic('more')}</button>`:''}
       <button class="x" id="closeBtn" aria-label="Закрити">${ic('x')}</button></div>`;
   const body=`<div class="shb ${ed?'':'ro'}">
       ${ed?`<textarea class="tin" id="eTask" rows="1" placeholder="Що зробити">${esc(t.task)}</textarea>
@@ -490,6 +494,7 @@ function openTask(id,keep){
       ${chain}
       <div class="sec">Коментарі та історія</div>
       ${comments||'<div class="dim" style="font-size:14px">Поки порожньо</div>'}
+      ${canDel(t)?'<button class="btn red full" id="delBtn" style="margin-top:16px">Видалити задачу</button>':''}
       <div class="info">${esc(t.id)} · поставив(ла) ${esc(t.from||'—')}${t.created?' '+esc(t.created):''}</div>
     </div>`;
   const save=`<div class="savebar" id="saveBar"><button class="btn" id="undoBtn">Скасувати</button><button class="btn pri" id="saveBtn">Зберегти зміни</button></div>`;
@@ -502,9 +507,11 @@ function openTask(id,keep){
   $('stBtn').onclick=()=>quickStatus(t);
   if($('maBtn')) $('maBtn').onclick=()=>runStatus(t,[ma[0]]);
   if($('mvBtn')) $('mvBtn').onclick=()=>quickDate(t);
-  if($('moreBtn')) $('moreBtn').onclick=()=>menu('Задача '+t.id,[{label:'Скасувати задачу',red:true,v:'cancel'}],it=>{
+  if($('moreBtn')) $('moreBtn').onclick=()=>menu('Задача '+t.id,[{label:'Видалити задачу',red:true,v:'del'},{label:'Скасувати (лишити в історії як скасовану)',v:'cancel'}],it=>{
+    if(it.v==='del') return delTask(t);
     if(confirm('Скасувати задачу «'+t.task+'»?')) doAct(t,'cancel','','','Задачу скасовано').then(closeSheet);
   });
+  if($('delBtn')) $('delBtn').onclick=()=>delTask(t);
   if(ed){
     const dirty=()=>{const f=collect();DIRTY=JSON.stringify(f)!==JSON.stringify(fieldsOf(t));$('saveBar').classList.toggle('on',DIRTY);if($('cfoot'))$('cfoot').style.display=DIRTY?'none':''};
     const collect=()=>({task:$('eTask').value.trim(),details:$('eDet').value.trim(),to:$('eTo').value,due:$('eDue').value,prio:$('ePrio').value,dir:$('eDir').value,nextTo:$('eNextTo').value,nextWhat:$('eNextWhat').value.trim()});
