@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="uk">
 <head>
+<meta http-equiv="Cache-Control" content="no-cache">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -608,6 +609,9 @@ function noKey(msg){
 }
 function linkLabel(u){let h='',p='';try{const x=new URL(u.replace(/&amp;/g,'&'));h=x.hostname.replace(/^www\./,'');p=x.pathname}catch(e){return '🔗 посилання'}if(h==='docs.google.com'){if(p.startsWith('/spreadsheets'))return '📊 Таблиця';if(p.startsWith('/document'))return '📄 Документ';if(p.startsWith('/presentation'))return '🖥 Презентація';if(p.startsWith('/forms'))return '📝 Форма'}if(h==='drive.google.com')return '📁 Файл на Диску';return '🔗 '+esc(h)}
 function linksOf(d){const u=(d||'').match(/https?:\/\/[^\s<]+/g);return u?'<div class="lnks">'+u.map(x=>'<a class="lnk" href="'+esc(x)+'" target="_blank" rel="noopener">'+linkLabel(esc(x))+'</a>').join(' ')+'</div>':''}
+const VER='2026-12-27b';
+function checkVer(){fetch(location.pathname+'?ver='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='([^']+)'/);if(m&&m[1]!==VER){const u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}}).catch(()=>{})}
+checkVer();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVer()});
 function bulkBar(){const on=!!SEL;$('bulk').classList.toggle('on',on);document.body.classList.toggle('bulkon',on);$('selBtn').classList.toggle('on',on);$('fab').style.display=on?'none':'';document.querySelector('.tabs').style.display=on?'none':'';if(on)$('bulkN').textContent='Вибрано: '+SEL.size}
 function selMode(on){SEL=on?new Set():null;bulkBar();render()}
 $('selBtn').onclick=()=>selMode(!SEL);
