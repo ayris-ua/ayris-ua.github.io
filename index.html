@@ -421,11 +421,50 @@ function prompt2(title,ph,cb,withDate,dateVal){
 
 /* ===== Дії ===== */
 function busy(id,on){const r=$('r-'+id);if(r)r.classList.toggle('busy',on)}
+const PEND=new Set();
+function optim(t,action,comment,extra){
+  const me=D.me,n=new Date(),p=x=>('0'+x).slice(-2);
+  const stamp=p(n.getDate())+'.'+p(n.getMonth()+1)+' '+p(n.getHours())+':'+p(n.getMinutes());
+  const S={start:'В роботі',pause:'Пауза',back:'В роботі',cancel:'Скасовано',done:'Готово',approve:'Готово',review:(t.from&&t.from!==t.to&&t.to===me)?'На перевірці':'Готово',pass:'Нова'};
+  const lists=['mine','waiting','given','closedMine','closedGiven'].map(k=>D[k]||[]);
+  if(D.team){lists.push(D.team.tasks||[]);lists.push(D.team.closed||[])}
+  const copies=[];lists.forEach(l=>l.forEach(x=>{if(x.id===t.id&&!copies.includes(x))copies.push(x)}));if(!copies.includes(t))copies.push(t);
+  copies.forEach(x=>{
+    if(S[action])x.status=S[action];
+    if(action==='move'&&extra)x.dueIso=extra;
+    if(action==='pass')x.to=extra;
+    if(comment)x.comment=(x.comment?x.comment+'\n':'')+stamp+' '+me+': '+(action==='pass'?'передав(ла) задачу → '+extra+': ':'')+comment;
+  });
+  const st=t.status;
+  if(isClosed({status:st})){
+    const rm=l=>{for(let i=l.length-1;i>=0;i--)if(l[i].id===t.id)l.splice(i,1)};
+    rm(D.mine||[]);rm(D.waiting||[]);rm(D.given||[]);if(D.team)rm(D.team.tasks||[]);
+    t.doneAt=stamp.slice(0,5);
+    if(t.to===me&&D.closedMine&&!D.closedMine.some(x=>x.id===t.id))D.closedMine.unshift(t);
+    if(t.from===me&&t.to!==me&&D.closedGiven&&!D.closedGiven.some(x=>x.id===t.id))D.closedGiven.unshift(t);
+    if(D.team&&D.team.closed&&!D.team.closed.some(x=>x.id===t.id))D.team.closed.unshift(t);
+  }else{
+    if(st!=='На перевірці'&&D.waiting){const l=D.waiting;for(let i=l.length-1;i>=0;i--)if(l[i].id===t.id)l.splice(i,1)}
+    if(action==='pass'&&extra!==me&&D.mine){const l=D.mine;for(let i=l.length-1;i>=0;i--)if(l[i].id===t.id)l.splice(i,1)}
+  }
+}
 function doAct(t,action,comment,extra,ok){
-  if(BUSY)return; BUSY=true; busy(t.id,true);
+  if(PEND.has(t.id))return Promise.resolve(); PEND.add(t.id);
+  try{optim(t,action,comment,extra)}catch(e){}
+  const gone=!find(t.id)||isClosed(t)||(action==='pass'&&!D.boss&&extra!==D.me);
+  if(OPEN===t.id){if(gone)closeSheet();else openTask(t.id,true)}
+  render(); toast((ok||'Збережено')+' ✓');
   return call('act',KEY,t.id,action,comment||'',extra||'').then(r=>{
-    BUSY=false; toast(r&&r.passed?'Готово. Далі передано: '+r.passed:ok||'Збережено'); return load(true);
-  }).catch(e=>{BUSY=false;busy(t.id,false);toast(e.message)});
+    PEND.delete(t.id); if(r&&r.passed)toast('Далі передано: '+r.passed); return load(true);
+  }).catch(e=>{PEND.delete(t.id);toast('Не збереглося: '+e.message);return load(true)});
+}
+function saveEdit(t,f,ok){
+  const copies=[];['mine','waiting','given','closedMine','closedGiven'].forEach(k=>(D[k]||[]).forEach(x=>{if(x.id===t.id)copies.push(x)}));
+  if(D.team)(D.team.tasks||[]).forEach(x=>{if(x.id===t.id)copies.push(x)});if(!copies.includes(t))copies.push(t);
+  copies.forEach(x=>{if(x.to!==f.to&&x.status!=='Нова')x.status='Нова';Object.assign(x,{task:f.task,details:f.details,to:f.to,dueIso:f.due,prio:f.prio,dir:f.dir,nextTo:f.nextTo,nextWhat:f.nextWhat})});
+  render(); if(OPEN===t.id&&find(t.id))openTask(t.id,true); toast((ok||'Збережено')+' ✓');
+  call('editTask',KEY,t.id,f).then(()=>load(true)).catch(e=>{toast('Не збереглося: '+e.message);load(true)});
+  return Promise.resolve();
 }
 function passTask(t){
   menu('Кому передати задачу',D.people.filter(p=>p!==t.to).map(p=>({label:p,v:p,html:`${avHtml(p)}<span>${esc(p)}</span>`})),it=>{
@@ -444,11 +483,6 @@ function runStatus(t,a){
   return doAct(t,act,'','',act==='start'?'Задача в роботі':act==='review'?'Відправлено на перевірку':'Збережено');
 }
 function fieldsOf(t){return{task:t.task,details:t.details,to:t.to,due:t.dueIso,prio:t.prio||'Звичайно',dir:t.dir,nextTo:t.nextTo,nextWhat:t.nextWhat}}
-function saveEdit(t,f,ok){
-  if(BUSY)return Promise.resolve(); BUSY=true; busy(t.id,true);
-  return call('editTask',KEY,t.id,f).then(()=>{BUSY=false;toast(ok||'Збережено');return load(true)})
-    .catch(e=>{BUSY=false;busy(t.id,false);toast(e.message);throw e});
-}
 
 function quickStatus(t){
   const a=statusActions(t);
@@ -609,7 +643,7 @@ function noKey(msg){
 }
 function linkLabel(u){let h='',p='';try{const x=new URL(u.replace(/&amp;/g,'&'));h=x.hostname.replace(/^www\./,'');p=x.pathname}catch(e){return '🔗 посилання'}if(h==='docs.google.com'){if(p.startsWith('/spreadsheets'))return '📊 Таблиця';if(p.startsWith('/document'))return '📄 Документ';if(p.startsWith('/presentation'))return '🖥 Презентація';if(p.startsWith('/forms'))return '📝 Форма'}if(h==='drive.google.com')return '📁 Файл на Диску';return '🔗 '+esc(h)}
 function linksOf(d){const u=(d||'').match(/https?:\/\/[^\s<]+/g);return u?'<div class="lnks">'+u.map(x=>'<a class="lnk" href="'+esc(x)+'" target="_blank" rel="noopener">'+linkLabel(esc(x))+'</a>').join(' ')+'</div>':''}
-const VER='2026-12-27b';
+const VER='2026-12-27c';
 function checkVer(){fetch(location.pathname+'?ver='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='([^']+)'/);if(m&&m[1]!==VER){const u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}}).catch(()=>{})}
 checkVer();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVer()});
 function bulkBar(){const on=!!SEL;$('bulk').classList.toggle('on',on);document.body.classList.toggle('bulkon',on);$('selBtn').classList.toggle('on',on);$('fab').style.display=on?'none':'';document.querySelector('.tabs').style.display=on?'none':'';if(on)$('bulkN').textContent='Вибрано: '+SEL.size}
