@@ -175,6 +175,8 @@ main{max-width:760px;margin:0 auto;padding:4px 12px calc(110px + var(--safe-b))}
 .row.sel .chk{background:var(--brand);border-color:var(--brand)}
 .row.sel .chk::after{content:'';width:10px;height:6px;border:2.5px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
 .bulk{position:fixed;left:0;right:0;bottom:0;z-index:25;background:#111827;color:#fff;padding:10px 12px calc(10px + var(--safe-b));display:none;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+.lnk{display:inline-block;padding:4px 10px;margin:3px 4px 3px 0;border-radius:9px;background:#E6F4F1;color:#0F766E;font-weight:600;font-size:14px;text-decoration:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.lnks{margin-top:6px}
 .bulk.on{display:grid;grid-template-columns:1fr 1fr 1fr auto;max-width:520px;margin:0 auto}
 body.bulkon{padding-bottom:150px}
 .bulk b{font-size:14px;grid-column:1/-1;text-align:center}
@@ -242,7 +244,7 @@ function call(fn,...args){
 let D=null, TAB='mine', F='all', PF='all', OPEN=null, BUSY=false, SEL=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const linkify=s=>esc(s).replace(/https?:\/\/[^\s<]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+const linkify=s=>esc(s).replace(/https?:\/\/[^\s<]+/g,u=>`<a class="lnk" href="${u}" target="_blank" rel="noopener">${linkLabel(u)}</a>`);
 const ic=n=>`<svg class="ico"><use href="#i-${n}"/></svg>`;
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2600)}
 
@@ -370,7 +372,7 @@ function row(t){
   const stp=t.status==='На перевірці'?'<span class="pill rev">на перевірці</span>':t.status==='Пауза'?'<span class="pill pause">пауза</span>':t.status==='В роботі'?'<span class="pill work">в роботі</span>':'';
   const dt=isClosed(t)?`<span class="pill" style="background:#F0FDF4;color:#15803D">✓ ${t.status==='Скасовано'?'скасовано':t.status==='Передано далі'?'передано далі':'закрито'}${t.doneAt?' '+esc(t.doneAt):''}</span>`:t.dueIso?`<button class="pill ${dateCls(t.dueIso)}" data-q="date">${ic('cal')}${esc(dateLabel(t.dueIso))}</button>`:(canEdit(t)?`<button class="pill dim" data-q="date" style="background:none;padding-left:0">${ic('cal')}дата</button>`:'');
   const nc=t.comment?t.comment.split('\n').filter(Boolean).length:0;
-  const meta=[dt,pr,stp,t.dir?`<span>${esc(t.dir)}</span>`:'',t.nextTo?`<span title="Далі: ${esc(t.nextTo)}">${ic('chain').replace('ico','ico" style="width:14px;height:14px;vertical-align:-2px')} ${esc(t.nextTo)}</span>`:'',nc?`<span>${ic('msg').replace('ico','ico" style="width:14px;height:14px;vertical-align:-2px')} ${nc}</span>`:''].filter(Boolean).join('');
+  const meta=[dt,pr,stp,t.dir?`<span>${esc(t.dir)}</span>`:'',t.nextTo?`<span title="Далі: ${esc(t.nextTo)}">${ic('chain').replace('ico','ico" style="width:14px;height:14px;vertical-align:-2px')} ${esc(t.nextTo)}</span>`:'',/https?:\/\//.test(t.details||'')?'<span title="Є посилання">🔗</span>':'',nc?`<span>${ic('msg').replace('ico','ico" style="width:14px;height:14px;vertical-align:-2px')} ${nc}</span>`:''].filter(Boolean).join('');
   const avTag=TAB==='mine'?(who?avHtml(who):''):(t.to?avHtml(t.to):'<span class="av none">?</span>');
   return `<div class="row${SEL&&SEL.has(t.id)?' sel':''}" data-id="${esc(t.id)}" id="r-${esc(t.id)}">
     ${SEL?'<span class="chk"></span>':`<button class="st ${s.cls||''}" style="--c:${s.c}" data-q="status" aria-label="Статус"><span></span></button>`}
@@ -515,7 +517,7 @@ function openTask(id,keep){
       <button class="x" id="closeBtn" aria-label="Закрити">${ic('x')}</button></div>`;
   const body=`<div class="shb ${ed?'':'ro'}">
       ${ed?`<textarea class="tin" id="eTask" rows="1" placeholder="Що зробити">${esc(t.task)}</textarea>
-            <textarea class="din" id="eDet" rows="2" placeholder="Додати деталі, посилання…">${esc(t.details)}</textarea>`
+            <textarea class="din" id="eDet" rows="2" placeholder="Додати деталі або вставити посилання на таблицю/документ…">${esc(t.details)}</textarea>${linksOf(t.details)}`
           :`<div class="tin" style="padding:4px 0">${esc(t.task)}</div>${t.details?`<div class="d">${linkify(t.details)}</div>`:''}`}
       ${ma?`<button class="btn ${ma[2]} full" id="maBtn" style="margin-top:10px">${esc(ma[1])}</button>`:''}
       <div class="props">${props}</div>
@@ -562,7 +564,7 @@ function newTask(){
   openSheet(`<div class="grab"></div><div class="shh"><b style="font-size:17px">Нова задача</b><span class="sp"></span><button class="x" id="closeBtn">${ic('x')}</button></div>
   <form class="shb nf" id="nf">
     <textarea class="tin" name="task" id="nTask" rows="1" placeholder="Що зробити?" required maxlength="300"></textarea>
-    <textarea class="din" name="details" rows="2" placeholder="Деталі, посилання…"></textarea>
+    <textarea class="din" name="details" rows="2" placeholder="Деталі. Посилання на таблицю чи документ стане кнопкою"></textarea>
     <div class="r2"><div><label>Кому</label><select name="to" required>${opts(D.people,TAB==='mine'?D.me:'','— оберіть')}</select></div>
       <div><label>Дедлайн</label><input type="date" name="due" id="nDue"></div></div>
     <div class="qd" style="padding:8px 0 0;border:0"><button type="button" data-d="${addDays(0)}">Сьогодні</button><button type="button" data-d="${addDays(1)}">Завтра</button><button type="button" data-d="${nextMon()}">Пн</button><button type="button" data-d="${addDays(7)}">+тиждень</button></div>
@@ -604,6 +606,8 @@ function noKey(msg){
   document.getElementById('kOk').onclick=()=>{const m=document.getElementById('kIn').value.match(/([0-9a-f]{32})/i);
     if(!m){alert('Не бачу ключа в посиланні');return} try{localStorage.setItem('ayrisKey',m[1])}catch(e){} location.replace(location.pathname+'#k='+m[1]); location.reload();};
 }
+function linkLabel(u){let h='',p='';try{const x=new URL(u.replace(/&amp;/g,'&'));h=x.hostname.replace(/^www\./,'');p=x.pathname}catch(e){return '🔗 посилання'}if(h==='docs.google.com'){if(p.startsWith('/spreadsheets'))return '📊 Таблиця';if(p.startsWith('/document'))return '📄 Документ';if(p.startsWith('/presentation'))return '🖥 Презентація';if(p.startsWith('/forms'))return '📝 Форма'}if(h==='drive.google.com')return '📁 Файл на Диску';return '🔗 '+esc(h)}
+function linksOf(d){const u=(d||'').match(/https?:\/\/[^\s<]+/g);return u?'<div class="lnks">'+u.map(x=>'<a class="lnk" href="'+esc(x)+'" target="_blank" rel="noopener">'+linkLabel(esc(x))+'</a>').join(' ')+'</div>':''}
 function bulkBar(){const on=!!SEL;$('bulk').classList.toggle('on',on);document.body.classList.toggle('bulkon',on);$('selBtn').classList.toggle('on',on);$('fab').style.display=on?'none':'';document.querySelector('.tabs').style.display=on?'none':'';if(on)$('bulkN').textContent='Вибрано: '+SEL.size}
 function selMode(on){SEL=on?new Set():null;bulkBar();render()}
 $('selBtn').onclick=()=>selMode(!SEL);
