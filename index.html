@@ -52,6 +52,8 @@ main{max-width:760px;margin:0 auto;padding:4px 12px calc(110px + var(--safe-b))}
 .list{background:var(--card);border-radius:14px;overflow:hidden;box-shadow:0 1px 2px rgba(17,24,39,.04)}
 .row .body{min-width:0;flex:1}
 .pv{color:#6B7280;font-size:13px;line-height:1.35;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ck{display:flex;gap:10px;align-items:center;margin-top:14px;font-size:15px}
+.ck input{width:20px;height:20px}
 .row{display:flex;align-items:flex-start;gap:12px;padding:12px 12px 12px 10px;border-bottom:1px solid var(--line);cursor:pointer;position:relative}
 .row:last-child{border-bottom:0}
 .row:active{background:#FAFAFB}
@@ -297,7 +299,7 @@ function delTask(t){if(!confirm('Видалити задачу «'+t.task+'»? �
 function statusActions(t){
   const a=[], s=t.status, doer=isDoer(t), own=isOwner(t)||D.boss;
   if(doer&&['Нова','Пауза'].includes(s)) a.push(['start','В роботі','Беру в роботу']);
-  if(doer&&['Нова','В роботі','Пауза'].includes(s)) a.push(isOwner(t)?['done','Готово','Готово']:['review','На перевірці','Готово → на перевірку']);
+  if(doer&&['Нова','В роботі','Пауза'].includes(s)) a.push(isOwner(t)?['done','Готово','Готово']:(t.check===false?['review','Готово','Готово']:['review','На перевірці','Готово → на перевірку']));
   if(doer&&['Нова','В роботі'].includes(s)) a.push(['pause','Пауза','Пауза…']);
   if(own&&s==='На перевірці'){a.push(['approve','Готово','Прийняти роботу']);a.push(['back','В роботі','Повернути на доопрацювання…'])}
   if(own&&!doer&&['Нова','В роботі','Пауза'].includes(s)) a.push(['done','Готово','Закрити задачу']);
@@ -427,7 +429,7 @@ const PEND=new Set();
 function optim(t,action,comment,extra){
   const me=D.me,n=new Date(),p=x=>('0'+x).slice(-2);
   const stamp=p(n.getDate())+'.'+p(n.getMonth()+1)+' '+p(n.getHours())+':'+p(n.getMinutes());
-  const S={start:'В роботі',pause:'Пауза',back:'В роботі',cancel:'Скасовано',done:'Готово',approve:'Готово',review:(t.from&&t.from!==t.to&&t.to===me)?'На перевірці':'Готово',pass:'Нова'};
+  const S={start:'В роботі',pause:'Пауза',back:'В роботі',cancel:'Скасовано',done:'Готово',approve:'Готово',review:(t.from&&t.from!==t.to&&t.to===me&&t.check!==false)?'На перевірці':'Готово',pass:'Нова'};
   const lists=['mine','waiting','given','closedMine','closedGiven'].map(k=>D[k]||[]);
   if(D.team){lists.push(D.team.tasks||[]);lists.push(D.team.closed||[])}
   const copies=[];lists.forEach(l=>l.forEach(x=>{if(x.id===t.id&&!copies.includes(x))copies.push(x)}));if(!copies.includes(t))copies.push(t);
@@ -463,7 +465,7 @@ function doAct(t,action,comment,extra,ok){
 function saveEdit(t,f,ok){
   const copies=[];['mine','waiting','given','closedMine','closedGiven'].forEach(k=>(D[k]||[]).forEach(x=>{if(x.id===t.id)copies.push(x)}));
   if(D.team)(D.team.tasks||[]).forEach(x=>{if(x.id===t.id)copies.push(x)});if(!copies.includes(t))copies.push(t);
-  copies.forEach(x=>{if(x.to!==f.to&&x.status!=='Нова')x.status='Нова';Object.assign(x,{task:f.task,details:f.details,to:f.to,dueIso:f.due,prio:f.prio,dir:f.dir,nextTo:f.nextTo,nextWhat:f.nextWhat})});
+  copies.forEach(x=>{if(x.to!==f.to&&x.status!=='Нова')x.status='Нова';Object.assign(x,{task:f.task,details:f.details,to:f.to,dueIso:f.due,prio:f.prio,dir:f.dir,nextTo:f.nextTo,nextWhat:f.nextWhat,check:f.check!==false})});
   render(); if(OPEN===t.id&&find(t.id))openTask(t.id,true); toast((ok||'Збережено')+' ✓');
   call('editTask',KEY,t.id,f).then(()=>load(true)).catch(e=>{toast('Не збереглося: '+e.message);load(true)});
   return Promise.resolve();
@@ -484,7 +486,7 @@ function runStatus(t,a){
   }
   return doAct(t,act,'','',act==='start'?'Задача в роботі':act==='review'?'Відправлено на перевірку':'Збережено');
 }
-function fieldsOf(t){return{task:t.task,details:t.details,to:t.to,due:t.dueIso,prio:t.prio||'Звичайно',dir:t.dir,nextTo:t.nextTo,nextWhat:t.nextWhat}}
+function fieldsOf(t){return{task:t.task,details:t.details,to:t.to,due:t.dueIso,prio:t.prio||'Звичайно',dir:t.dir,nextTo:t.nextTo,nextWhat:t.nextWhat,check:t.check!==false}}
 
 function quickStatus(t){
   const a=statusActions(t);
@@ -535,11 +537,13 @@ function openTask(id,keep){
       +prop('cal','Дедлайн',`<input type="date" id="eDue" value="${esc(t.dueIso)}">`)
       +`<div class="qd" id="qd"><button data-d="${addDays(0)}">Сьогодні</button><button data-d="${addDays(1)}">Завтра</button><button data-d="${nextMon()}">Пн</button><button data-d="${addDays(7)}">+тиждень</button><button data-d="">Без дати</button></div>`
       +prop('flag','Пріоритет',`<select id="ePrio">${opts(D.priorities,t.prio||'Звичайно')}</select>`)
+      +prop('flag','Перевірка',`<select id="eCheck"><option${t.check!==false?' selected':''}>Так</option><option${t.check===false?' selected':''}>Ні</option></select>`)
       +prop('tag','Напрям',`<select id="eDir">${opts(D.directions,t.dir,'—')}</select>`);
   } else {
     props=prop('user','Виконавець',t.to?avHtml(t.to)+esc(t.to):'<span class="dim">не призначено</span>')
       +prop('cal','Дедлайн',`<span class="pill ${dateCls(t.dueIso)}">${esc(dl)}</span>${isDoer(t)&&!isClosed(t)?'<button class="pill" id="mvBtn" style="margin-left:6px">Перенести</button>':''}`)
       +prop('flag','Пріоритет',esc(t.prio||'Звичайно'))
+      +prop('flag','Перевірка',t.check===false?'Ні':'Так')
       +prop('tag','Напрям',esc(t.dir||'—'));
   }
   const chain=ed?`<div class="chain"><h4>${ic('chain')}Після виконання передати далі</h4>
@@ -581,8 +585,8 @@ function openTask(id,keep){
   if($('delBtn')) $('delBtn').onclick=()=>delTask(t);
   if(ed){
     const dirty=()=>{const f=collect();DIRTY=JSON.stringify(f)!==JSON.stringify(fieldsOf(t));$('saveBar').classList.toggle('on',DIRTY);if($('cfoot'))$('cfoot').style.display=DIRTY?'none':''};
-    const collect=()=>({task:$('eTask').value.trim(),details:$('eDet').value.trim(),to:$('eTo').value,due:$('eDue').value,prio:$('ePrio').value,dir:$('eDir').value,nextTo:$('eNextTo').value,nextWhat:$('eNextWhat').value.trim()});
-    ['eTask','eDet','eTo','eDue','ePrio','eDir','eNextTo','eNextWhat'].forEach(i=>{$(i).addEventListener('input',dirty);$(i).addEventListener('change',dirty)});
+    const collect=()=>({task:$('eTask').value.trim(),details:$('eDet').value.trim(),to:$('eTo').value,due:$('eDue').value,prio:$('ePrio').value,dir:$('eDir').value,nextTo:$('eNextTo').value,nextWhat:$('eNextWhat').value.trim(),check:$('eCheck').value==='Так'});
+    ['eTask','eDet','eTo','eDue','ePrio','eDir','eNextTo','eNextWhat','eCheck'].forEach(i=>{$(i).addEventListener('input',dirty);$(i).addEventListener('change',dirty)});
     $('qd').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('eDue').value=b.dataset.d;dirty()});
     $('undoBtn').onclick=()=>openTask(id,true);
     $('saveBtn').onclick=()=>{const f=collect();if(!f.task){toast('Напишіть, що зробити');return}
@@ -607,7 +611,8 @@ function newTask(){
     <div class="qd" style="padding:8px 0 0;border:0"><button type="button" data-d="${addDays(0)}">Сьогодні</button><button type="button" data-d="${addDays(1)}">Завтра</button><button type="button" data-d="${nextMon()}">Пн</button><button type="button" data-d="${addDays(7)}">+тиждень</button></div>
     <div class="r2"><div><label>Пріоритет</label><select name="prio">${opts(D.priorities,'Звичайно')}</select></div>
       <div><label>Напрям</label><select name="dir">${opts(D.directions,'','—')}</select></div></div>
-    <details><summary>Після виконання передати далі</summary>
+    <label class="ck"><input type="checkbox" name="check"> Перевірити після виконання (задача прийде тобі на перевірку)</label>
+      <details><summary>Після виконання передати далі</summary>
       <label>Кому</label><select name="nextTo">${opts(D.people,'','— нікому')}</select>
       <label>Що зробити</label><input name="nextWhat" maxlength="300"></details>
     <button class="btn pri full" type="submit" id="nBtn" style="margin-top:16px">Поставити задачу</button>
@@ -645,7 +650,7 @@ function noKey(msg){
 }
 function linkLabel(u){let h='',p='';try{const x=new URL(u.replace(/&amp;/g,'&'));h=x.hostname.replace(/^www\./,'');p=x.pathname}catch(e){return '🔗 посилання'}if(h==='docs.google.com'){if(p.startsWith('/spreadsheets'))return '📊 Таблиця';if(p.startsWith('/document'))return '📄 Документ';if(p.startsWith('/presentation'))return '🖥 Презентація';if(p.startsWith('/forms'))return '📝 Форма'}if(h==='drive.google.com')return '📁 Файл на Диску';return '🔗 '+esc(h)}
 function linksOf(d){const u=(d||'').match(/https?:\/\/[^\s<]+/g);return u?'<div class="lnks">'+u.map(x=>'<a class="lnk" href="'+esc(x)+'" target="_blank" rel="noopener">'+linkLabel(esc(x))+'</a>').join(' ')+'</div>':''}
-const VER='2026-12-28a';
+const VER='2026-12-28b';
 function checkVer(){fetch(location.pathname+'?ver='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='([^']+)'/);if(m&&m[1]!==VER){const u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}}).catch(()=>{})}
 checkVer();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVer()});
 function bulkBar(){const on=!!SEL;$('bulk').classList.toggle('on',on);document.body.classList.toggle('bulkon',on);$('selBtn').classList.toggle('on',on);$('fab').style.display=on?'none':'';document.querySelector('.tabs').style.display=on?'none':'';if(on)$('bulkN').textContent='Вибрано: '+SEL.size}
