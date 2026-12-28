@@ -50,6 +50,8 @@ main{max-width:760px;margin:0 auto;padding:4px 12px calc(110px + var(--safe-b))}
 .grp{display:flex;align-items:center;gap:8px;margin:18px 4px 8px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
 .grp.late{color:var(--red)}.grp em{font-style:normal;font-weight:600;color:var(--mute2)}
 .list{background:var(--card);border-radius:14px;overflow:hidden;box-shadow:0 1px 2px rgba(17,24,39,.04)}
+.row .body{min-width:0;flex:1}
+.pv{color:#6B7280;font-size:13px;line-height:1.35;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row{display:flex;align-items:flex-start;gap:12px;padding:12px 12px 12px 10px;border-bottom:1px solid var(--line);cursor:pointer;position:relative}
 .row:last-child{border-bottom:0}
 .row:active{background:#FAFAFB}
@@ -377,7 +379,7 @@ function row(t){
   const avTag=TAB==='mine'?(who?avHtml(who):''):(t.to?avHtml(t.to):'<span class="av none">?</span>');
   return `<div class="row${SEL&&SEL.has(t.id)?' sel':''}" data-id="${esc(t.id)}" id="r-${esc(t.id)}">
     ${SEL?'<span class="chk"></span>':`<button class="st ${s.cls||''}" style="--c:${s.c}" data-q="status" aria-label="Статус"><span></span></button>`}
-    <div class="body"><div class="tt">${esc(t.task)}</div><div class="meta">${meta}</div></div>
+    <div class="body"><div class="tt">${esc(t.task)}</div>${t.details?`<div class="pv">${esc(t.details.replace(/https?:\/\/\S+/g,'🔗').replace(/\s+/g,' ').trim().slice(0,120))}</div>`:''}<div class="meta">${meta}</div></div>
     ${TAB==='mine'?(who?`<span title="від ${esc(who)}">${avTag}</span>`:''):`<button style="border:0;background:none;padding:0" data-q="to">${avTag}</button>`}
   </div>`;
 }
@@ -643,7 +645,7 @@ function noKey(msg){
 }
 function linkLabel(u){let h='',p='';try{const x=new URL(u.replace(/&amp;/g,'&'));h=x.hostname.replace(/^www\./,'');p=x.pathname}catch(e){return '🔗 посилання'}if(h==='docs.google.com'){if(p.startsWith('/spreadsheets'))return '📊 Таблиця';if(p.startsWith('/document'))return '📄 Документ';if(p.startsWith('/presentation'))return '🖥 Презентація';if(p.startsWith('/forms'))return '📝 Форма'}if(h==='drive.google.com')return '📁 Файл на Диску';return '🔗 '+esc(h)}
 function linksOf(d){const u=(d||'').match(/https?:\/\/[^\s<]+/g);return u?'<div class="lnks">'+u.map(x=>'<a class="lnk" href="'+esc(x)+'" target="_blank" rel="noopener">'+linkLabel(esc(x))+'</a>').join(' ')+'</div>':''}
-const VER='2026-12-27c';
+const VER='2026-12-28a';
 function checkVer(){fetch(location.pathname+'?ver='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='([^']+)'/);if(m&&m[1]!==VER){const u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}}).catch(()=>{})}
 checkVer();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVer()});
 function bulkBar(){const on=!!SEL;$('bulk').classList.toggle('on',on);document.body.classList.toggle('bulkon',on);$('selBtn').classList.toggle('on',on);$('fab').style.display=on?'none':'';document.querySelector('.tabs').style.display=on?'none':'';if(on)$('bulkN').textContent='Вибрано: '+SEL.size}
