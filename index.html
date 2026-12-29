@@ -250,7 +250,7 @@ function call(fn,...args){
 let D=null, TAB='mine', F='all', PF='all', OPEN=null, BUSY=false, SEL=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const linkify=s=>esc(s).replace(/https?:\/\/[^\s<]+/g,u=>`<a class="lnk" href="${u}" target="_blank" rel="noopener">${linkLabel(u)}</a>`);
+const linkify=s=>esc(s).replace(/https?:\/\/[^\s<]+/g,u=>`<a class="lnk" href="${u}" target="_blank" rel="noopener">${linkLabel(u)}</a>`).replace(/\bT-\d{3,}\b/g,id=>`<a class="lnk" href="#" data-tid="${id}">↩ ${id}</a>`);
 const ic=n=>`<svg class="ico"><use href="#i-${n}"/></svg>`;
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2600)}
 
@@ -652,9 +652,9 @@ function noKey(msg){
   document.getElementById('kOk').onclick=()=>{const m=document.getElementById('kIn').value.match(/([0-9a-f]{32})/i);
     if(!m){alert('Не бачу ключа в посиланні');return} try{localStorage.setItem('ayrisKey',m[1])}catch(e){} location.replace(location.pathname+'#k='+m[1]); location.reload();};
 }
-function linkLabel(u){let h='',p='';try{const x=new URL(u.replace(/&amp;/g,'&'));h=x.hostname.replace(/^www\./,'');p=x.pathname}catch(e){return '🔗 посилання'}if(h==='docs.google.com'){if(p.startsWith('/spreadsheets'))return '📊 Таблиця';if(p.startsWith('/document'))return '📄 Документ';if(p.startsWith('/presentation'))return '🖥 Презентація';if(p.startsWith('/forms'))return '📝 Форма'}if(h==='drive.google.com')return '📁 Файл на Диску';return '🔗 '+esc(h)}
-function linksOf(d){const u=(d||'').match(/https?:\/\/[^\s<]+/g);return u?'<div class="lnks">'+u.map(x=>'<a class="lnk" href="'+esc(x)+'" target="_blank" rel="noopener">'+linkLabel(esc(x))+'</a>').join(' ')+'</div>':''}
-const VER='2026-12-29a';
+function linkLabel(u){let h='',p='';try{const x=new URL(u.replace(/&amp;/g,'&'));h=x.hostname.replace(/^www\./,'');p=x.pathname}catch(e){return '🔗 посилання'}if(h==='docs.google.com'){if(p.startsWith('/spreadsheets'))return '📊 Таблиця';if(p.startsWith('/document'))return '📄 Документ';if(p.startsWith('/presentation'))return '🖥 Презентація';if(p.startsWith('/forms'))return function linksOf(d){const u=(d||'').match(/https?:\/\/[^\s<]+/g)||[];const ids=[...new Set((d||'').match(/\bT-\d{3,}\b/g)||[])];if(!u.length&&!ids.length)return '';return '<div class="lnks">'+u.map(x=>'<a class="lnk" href="'+esc(x)+'" target="_blank" rel="noopener">'+linkLabel(esc(x))+'</a>').join(' ')+ids.map(id=>' <a class="lnk" href="#" data-tid="'+id+'">↩ '+id+'</a>').join('')+'</div>'}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-tid]');if(!a)return;e.preventDefault();e.stopPropagation();const id=a.dataset.tid;if(find(id))openTask(id);else toast('Задача '+id+' недоступна')},true);'" target="_blank" rel="noopener">'+linkLabel(esc(x))+'</a>').join(' ')+'</div>':''}
+const VER='2026-12-29b';
 function checkVer(){fetch(location.pathname+'?ver='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='([^']+)'/);if(m&&m[1]!==VER){const u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}}).catch(()=>{})}
 checkVer();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVer()});
 function bulkBar(){const on=!!SEL;$('bulk').classList.toggle('on',on);document.body.classList.toggle('bulkon',on);$('selBtn').classList.toggle('on',on);$('fab').style.display=on?'none':'';document.querySelector('.tabs').style.display=on?'none':'';if(on)$('bulkN').textContent='Вибрано: '+SEL.size}
