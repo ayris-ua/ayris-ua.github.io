@@ -240,10 +240,22 @@ body.bulkon{padding-bottom:150px}
 const KEY=(()=>{let k='';const m=(location.hash+' '+location.search).match(/k=([0-9a-f]{16,64})/i);
   if(m){k=m[1];try{localStorage.setItem('ayrisKey',k)}catch(e){}}else{try{k=localStorage.getItem('ayrisKey')||''}catch(e){}}return k})();
 const API='https://script.google.com/macros/s/AKfycbwOYTxZ17zHgvrduPh_n033ONataZhiC14B8XpzAW1HtptLHHhnVXj43ZdLHL2BVMAM/exec';
+let DEV='';try{DEV=localStorage.getItem('ayrisDev')||''}catch(e){}
+function callRaw(fn,...args){return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args,dev:DEV})}).catch(()=>{throw new Error('Немає зв\u2019язку. Перевірте інтернет')}).then(r=>r.json()).then(j=>{if(!j.ok)throw new Error(j.e||'Помилка');return j.r})}
 function call(fn,...args){
-  return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args})})
-    .catch(()=>{throw new Error('Немає зв\u2019язку. Перевірте інтернет')})
-    .then(r=>r.json()).then(j=>{if(!j.ok)throw new Error(j.e||'Помилка');return j.r});
+  return callRaw(fn,...args).catch(e=>{if(e.message==='AUTH'){devLogin();throw new Error('Підтвердіть вхід кодом з Telegram')}throw e});
+}
+let LOGIN=false;
+function devLogin(){
+  if(LOGIN)return;LOGIN=true;
+  const bot='https://t.me/ayris_tasks_bot?start='+KEY;
+  document.body.innerHTML='<div class="empty" style="padding:80px 20px 0;max-width:420px;margin:0 auto"><b>🔐 Підтвердіть вхід</b><span id="lgMsg">Для захисту трекера вхід з нового телефона чи комп\u2019ютера підтверджується кодом. Ми надішлемо його вам у Telegram-бот.</span><button class="btn pri full" id="lgSend" style="margin-top:16px">Надіслати код у Telegram</button><div id="lgStep2" style="display:none;margin-top:14px"><input id="lgCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Код з 6 цифр" style="width:100%;border:1px solid #E8EBF0;border-radius:12px;padding:14px;font-size:22px;text-align:center;letter-spacing:6px"><button class="btn pri full" id="lgOk" style="margin-top:10px">Увійти</button></div><a id="lgBot" href="'+bot+'" target="_blank" rel="noopener" class="btn full" style="display:none;margin-top:14px;text-align:center">Підключити бота</a></div>';
+  const g=id=>document.getElementById(id), say=t=>{g('lgMsg').textContent=t};
+  g('lgSend').onclick=()=>{g('lgSend').disabled=true;g('lgSend').textContent='Надсилаю…';
+    callRaw('loginStart',KEY).then(()=>{say('Код надіслано в Telegram-бот @ayris_tasks_bot. Введіть його нижче.');g('lgStep2').style.display='';g('lgSend').textContent='Надіслати ще раз';g('lgSend').disabled=false;g('lgCode').focus()})
+    .catch(e=>{g('lgSend').disabled=false;g('lgSend').textContent='Надіслати код у Telegram';if(e.message==='NOBOT'){say('Спершу підключіть Telegram-бота: натисніть кнопку нижче, у боті — «Старт», зачекайте хвилину і поверніться сюди.');g('lgBot').style.display='block'}else say(e.message)})};
+  g('lgOk').onclick=()=>{const c=g('lgCode').value.replace(/\D/g,'');if(c.length!==6){say('Введіть 6 цифр з Telegram');return}
+    g('lgOk').disabled=true;callRaw('loginVerify',KEY,c,navigator.userAgent).then(r=>{try{localStorage.setItem('ayrisDev',r.dev)}catch(e){}location.reload()}).catch(e=>{g('lgOk').disabled=false;say(e.message)})};
 }
 
 /* ===== Стан ===== */
@@ -655,7 +667,7 @@ function noKey(msg){
 function linkLabel(u){let h='',p='';try{const x=new URL(u.replace(/&amp;/g,'&'));h=x.hostname.replace(/^www\./,'');p=x.pathname}catch(e){return '🔗 посилання'}if(h==='docs.google.com'){if(p.startsWith('/spreadsheets'))return '📊 Таблиця';if(p.startsWith('/document'))return '📄 Документ';if(p.startsWith('/presentation'))return '🖥 Презентація';if(p.startsWith('/forms'))return '📝 Форма'}if(h==='drive.google.com')return '📁 Файл на Диску';return '🔗 '+esc(h)}
 function linksOf(d){const u=(d||'').match(/https?:\/\/[^\s<]+/g)||[];const ids=[...new Set((d||'').match(/\bT-\d{3,}\b/g)||[])];if(!u.length&&!ids.length)return '';return '<div class="lnks">'+u.map(x=>'<a class="lnk" href="'+esc(x)+'" target="_blank" rel="noopener">'+linkLabel(esc(x))+'</a>').join(' ')+ids.map(id=>' <a class="lnk" href="#" data-tid="'+id+'">↩ '+id+'</a>').join('')+'</div>'}
 document.addEventListener('click',e=>{const a=e.target.closest('[data-tid]');if(!a)return;e.preventDefault();e.stopPropagation();const id=a.dataset.tid;if(find(id))openTask(id);else toast('Задача '+id+' недоступна')},true);
-const VER='2026-12-29c';
+const VER='2026-12-29d';
 function checkVer(){fetch(location.pathname+'?ver='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='([^']+)'/);if(m&&m[1]!==VER){const u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}}).catch(()=>{})}
 checkVer();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVer()});
 function bulkBar(){const on=!!SEL;$('bulk').classList.toggle('on',on);document.body.classList.toggle('bulkon',on);$('selBtn').classList.toggle('on',on);$('fab').style.display=on?'none':'';document.querySelector('.tabs').style.display=on?'none':'';if(on)$('bulkN').textContent='Вибрано: '+SEL.size}
