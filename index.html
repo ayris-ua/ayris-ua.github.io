@@ -54,6 +54,7 @@ main{max-width:760px;margin:0 auto;padding:4px 12px calc(110px + var(--safe-b))}
 .pv{color:#6B7280;font-size:13px;line-height:1.35;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ck{display:flex;gap:10px;align-items:center;margin-top:14px;font-size:15px}
 .ck input{width:20px;height:20px}
+.by{color:#6B7280;font-size:12px}
 .row{display:flex;align-items:flex-start;gap:12px;padding:12px 12px 12px 10px;border-bottom:1px solid var(--line);cursor:pointer;position:relative}
 .row:last-child{border-bottom:0}
 .row:active{background:#FAFAFB}
@@ -377,7 +378,8 @@ function row(t){
   const stp=t.status==='На перевірці'?'<span class="pill rev">на перевірці</span>':t.status==='Пауза'?'<span class="pill pause">пауза</span>':t.status==='В роботі'?'<span class="pill work">в роботі</span>':'';
   const dt=isClosed(t)?`<span class="pill" style="background:#F0FDF4;color:#15803D">✓ ${t.status==='Скасовано'?'скасовано':t.status==='Передано далі'?'передано далі':'закрито'}${t.doneAt?' '+esc(t.doneAt):''}</span>`:t.dueIso?`<button class="pill ${dateCls(t.dueIso)}" data-q="date">${ic('cal')}${esc(dateLabel(t.dueIso))}</button>`:(canEdit(t)?`<button class="pill dim" data-q="date" style="background:none;padding-left:0">${ic('cal')}дата</button>`:'');
   const nc=t.comment?t.comment.split('\n').filter(Boolean).length:0;
-  const meta=[dt,pr,stp,t.dir?`<span>${esc(t.dir)}</span>`:'',t.nextTo?`<span title="Далі: ${esc(t.nextTo)}">${ic('chain').replace('ico','ico" style="width:14px;height:14px;vertical-align:-2px')} ${esc(t.nextTo)}</span>`:'',/https?:\/\//.test(t.details||'')?'<span title="Є посилання">🔗</span>':'',nc?`<span>${ic('msg').replace('ico','ico" style="width:14px;height:14px;vertical-align:-2px')} ${nc}</span>`:''].filter(Boolean).join('');
+  const by=(t.from&&t.from!==D.me?'від '+esc(t.from)+(t.created?' · ':''):'')+(t.created?'пост. '+esc(t.created):'');
+  const meta=[dt,pr,stp,by?`<span class="by">${by}</span>`:'',t.dir?`<span>${esc(t.dir)}</span>`:'',t.nextTo?`<span title="Далі: ${esc(t.nextTo)}">${ic('chain').replace('ico','ico" style="width:14px;height:14px;vertical-align:-2px')} ${esc(t.nextTo)}</span>`:'',/https?:\/\//.test(t.details||'')?'<span title="Є посилання">🔗</span>':'',nc?`<span>${ic('msg').replace('ico','ico" style="width:14px;height:14px;vertical-align:-2px')} ${nc}</span>`:''].filter(Boolean).join('');
   const avTag=TAB==='mine'?(who?avHtml(who):''):(t.to?avHtml(t.to):'<span class="av none">?</span>');
   return `<div class="row${SEL&&SEL.has(t.id)?' sel':''}" data-id="${esc(t.id)}" id="r-${esc(t.id)}">
     ${SEL?'<span class="chk"></span>':`<button class="st ${s.cls||''}" style="--c:${s.c}" data-q="status" aria-label="Статус"><span></span></button>`}
@@ -537,12 +539,14 @@ function openTask(id,keep){
       +prop('cal','Дедлайн',`<input type="date" id="eDue" value="${esc(t.dueIso)}">`)
       +`<div class="qd" id="qd"><button data-d="${addDays(0)}">Сьогодні</button><button data-d="${addDays(1)}">Завтра</button><button data-d="${nextMon()}">Пн</button><button data-d="${addDays(7)}">+тиждень</button><button data-d="">Без дати</button></div>`
       +prop('flag','Пріоритет',`<select id="ePrio">${opts(D.priorities,t.prio||'Звичайно')}</select>`)
+      +prop('user','Поставив(ла)',esc((t.from||'—')+(t.created?', '+t.created:'')))
       +prop('flag','Перевірка',`<select id="eCheck"><option${t.check!==false?' selected':''}>Так</option><option${t.check===false?' selected':''}>Ні</option></select>`)
       +prop('tag','Напрям',`<select id="eDir">${opts(D.directions,t.dir,'—')}</select>`);
   } else {
     props=prop('user','Виконавець',t.to?avHtml(t.to)+esc(t.to):'<span class="dim">не призначено</span>')
       +prop('cal','Дедлайн',`<span class="pill ${dateCls(t.dueIso)}">${esc(dl)}</span>${isDoer(t)&&!isClosed(t)?'<button class="pill" id="mvBtn" style="margin-left:6px">Перенести</button>':''}`)
       +prop('flag','Пріоритет',esc(t.prio||'Звичайно'))
+      +prop('user','Поставив(ла)',esc((t.from||'—')+(t.created?', '+t.created:'')))
       +prop('flag','Перевірка',t.check===false?'Ні':'Так')
       +prop('tag','Напрям',esc(t.dir||'—'));
   }
@@ -650,7 +654,7 @@ function noKey(msg){
 }
 function linkLabel(u){let h='',p='';try{const x=new URL(u.replace(/&amp;/g,'&'));h=x.hostname.replace(/^www\./,'');p=x.pathname}catch(e){return '🔗 посилання'}if(h==='docs.google.com'){if(p.startsWith('/spreadsheets'))return '📊 Таблиця';if(p.startsWith('/document'))return '📄 Документ';if(p.startsWith('/presentation'))return '🖥 Презентація';if(p.startsWith('/forms'))return '📝 Форма'}if(h==='drive.google.com')return '📁 Файл на Диску';return '🔗 '+esc(h)}
 function linksOf(d){const u=(d||'').match(/https?:\/\/[^\s<]+/g);return u?'<div class="lnks">'+u.map(x=>'<a class="lnk" href="'+esc(x)+'" target="_blank" rel="noopener">'+linkLabel(esc(x))+'</a>').join(' ')+'</div>':''}
-const VER='2026-12-28b';
+const VER='2026-12-29a';
 function checkVer(){fetch(location.pathname+'?ver='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='([^']+)'/);if(m&&m[1]!==VER){const u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}}).catch(()=>{})}
 checkVer();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVer()});
 function bulkBar(){const on=!!SEL;$('bulk').classList.toggle('on',on);document.body.classList.toggle('bulkon',on);$('selBtn').classList.toggle('on',on);$('fab').style.display=on?'none':'';document.querySelector('.tabs').style.display=on?'none':'';if(on)$('bulkN').textContent='Вибрано: '+SEL.size}
